@@ -62,11 +62,15 @@ public class GroqAnalysisService {
                 "additionalProperties", false);
 
         String prompt = "Analyze the following meeting transcript. Return only facts supported by the transcript. "
+                + "Extract every distinct, concrete action item: explicit commitments, assigned work, accepted requests, agreed follow-ups, and clear next steps. "
+                + "Do not cap or summarize the number of action items. Include one item for each independently completable task; do not merge separate tasks or omit an item just because its owner or due date is unknown. Remove only true duplicates. "
+                + "Do not turn broad advice, aspirations, hypotheticals, examples, or general discussion into schedulable tasks unless the speakers make them concrete next steps. "
                 + "Never invent quotes, decisions, people, action items, dates, or deadlines. "
                 + "Do not identify a real person from their voice. For action owners, only use speaker labels explicitly present in the text; otherwise leave ownerLabel empty. "
                 + "Only set dueDate when the transcript explicitly gives a calendar date in YYYY-MM-DD form; otherwise leave it empty. "
-                + "Do not convert relative deadlines to dates because no meeting date context is provided. "
-                + "If a detail is uncertain, omit it or state the uncertainty in the summary. "
+                + "Do not convert relative deadlines to dates because no meeting date context is provided; preserve deadline wording in dueText. "
+                + "When priority is stated, use it. Otherwise infer priority only from explicit urgency or impact; use MEDIUM when neither is clear. "
+                + "If a detail is uncertain, leave that field empty or use LOW confidence, but retain the otherwise supported action item. "
                 + "If there are no decisions or action items, return empty arrays. "
                 + "Write a useful professional follow-up email without adding promises or deadlines.\n\n"
                 + "Meeting title: " + title + "\n\nTranscript:\n" + transcript;
@@ -98,7 +102,9 @@ public class GroqAnalysisService {
                     if (status == 503 || status == 504) {
                         throw new AnalysisException("Groq is temporarily busy (HTTP " + status + "). Wait a few minutes, then select Process to retry.");
                     }
-                    throw new AnalysisException("Groq analysis failed (HTTP " + status + "). Check the API key, model, and account limits.");
+                    String providerMessage = providerErrorMessage(error);
+                    throw new AnalysisException("Groq analysis failed (HTTP " + status + ")"
+                            + (providerMessage.isBlank() ? ". Check the API key, model, and account limits." : ": " + providerMessage));
                 }
             }
             String json = outputText(response);
@@ -124,6 +130,17 @@ public class GroqAnalysisService {
         String text = response.path("choices").path(0).path("message").path("content").asText("").trim();
         if (!text.isEmpty()) return text;
         throw new AnalysisException("Groq completed without returning meeting analysis.");
+    }
+
+    private String providerErrorMessage(RestClientResponseException error) {
+        try {
+            JsonNode body = mapper.readTree(error.getResponseBodyAsString());
+            String message = body.path("error").path("message").asText("").trim();
+            if (message.length() > 320) message = message.substring(0, 320) + "…";
+            return message;
+        } catch (JsonProcessingException ignored) {
+            return "";
+        }
     }
 
     private void validate(MeetingAnalysis result) {
