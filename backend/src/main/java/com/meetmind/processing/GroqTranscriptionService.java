@@ -21,17 +21,17 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 @Service
-public class OpenAiTranscriptionService {
+public class GroqTranscriptionService {
     private static final long SAFE_FILE_LIMIT = 24L * 1024 * 1024;
     private final String apiKey;
     private final String model;
     private final String ffmpegPath;
     private final int chunkSeconds;
-    private final RestClient http = RestClient.builder().baseUrl("https://api.openai.com/v1").build();
+    private final RestClient http = RestClient.builder().baseUrl("https://api.groq.com/openai/v1").build();
 
-    public OpenAiTranscriptionService(
-            @Value("${meetmind.openai.api-key:}") String apiKey,
-            @Value("${meetmind.openai.model:gpt-transcribe}") String model,
+    public GroqTranscriptionService(
+            @Value("${meetmind.groq.api-key:}") String apiKey,
+            @Value("${meetmind.groq.transcription-model:whisper-large-v3-turbo}") String model,
             @Value("${meetmind.ffmpeg-path:ffmpeg}") String ffmpegPath,
             @Value("${meetmind.chunk-seconds:600}") int chunkSeconds) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
@@ -43,7 +43,7 @@ public class OpenAiTranscriptionService {
     public boolean configured() { return !apiKey.isBlank(); }
 
     public TranscriptionResult transcribe(Path source) {
-        if (!configured()) throw new ProcessingException("Configure OPENAI_API_KEY before processing recordings.");
+        if (!configured()) throw new ProcessingException("Configure GROQ_API_KEY before processing recordings.");
         try {
             long size = Files.size(source);
             String extension = extension(source);
@@ -121,7 +121,7 @@ public class OpenAiTranscriptionService {
             }
             index++;
         }
-        return new TranscriptionResult(transcript.toString(), language, "OpenAI " + model,
+        return new TranscriptionResult(transcript.toString(), language, "Groq " + model,
                 List.copyOf(segments), speakers);
     }
 
@@ -129,20 +129,19 @@ public class OpenAiTranscriptionService {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("file", new FileSystemResource(audio));
         body.add("model", model);
-        if (model.equals("whisper-1")) {
-            body.add("response_format", "verbose_json");
-            body.add("timestamp_granularities[]", "segment");
-        }
+        body.add("response_format", "verbose_json");
         try {
             JsonNode result = http.post().uri("/audio/transcriptions")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .body(body).retrieve().body(JsonNode.class);
-            if (result == null) throw new ProcessingException("OpenAI returned an empty transcription response.");
+            if (result == null) throw new ProcessingException("Groq returned an empty transcription response.");
             return result;
         } catch (RestClientResponseException error) {
-            throw new ProcessingException("OpenAI transcription failed (HTTP " + error.getStatusCode().value()
-                    + "). Check the API key, model, and account usage.");
+            int status = error.getStatusCode().value();
+            if (status == 429) throw new ProcessingException("Groq usage limit reached (HTTP 429). Wait for the limit to reset, then try again.");
+            throw new ProcessingException("Groq transcription failed (HTTP " + status
+                    + "). Check the Groq API key, model, and account limits.");
         }
     }
 

@@ -6,10 +6,10 @@ MeetMind turns meeting recordings into searchable transcripts, summaries, decisi
 
 - JWT signup, sign-in, session restore, and sign-out; passwords are stored with BCrypt.
 - Per-account audio upload, meeting library, status, delete, and title editing.
-- Asynchronous processing: FFmpeg prepares long recordings, Gemini transcribes them and returns structured summaries and actions.
+- Asynchronous processing: FFmpeg prepares long recordings, Groq transcribes them and returns structured summaries and actions.
 - Meeting detail view with transcript search, summary sections, action status editing, follow-up email editing, and TXT/PDF export.
 - Dashboard counts and duration totals, profile/theme settings, and a clearly labelled fictional sample meeting.
-- Demo mode can be used without provider keys to explore the UI. Real transcription and analysis use the Gemini API key.
+- Demo mode can be used without provider keys to explore the UI. Real transcription and analysis use the Groq API key.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ MeetMind turns meeting recordings into searchable transcripts, summaries, decisi
 - Java 21 and Maven (for running the API locally)
 - Node.js 20+ and npm (for running the frontend locally)
 - FFmpeg/FFprobe for local API runs that need long-file conversion and duration metadata. The backend Docker image installs FFmpeg.
-- Gemini API key for live processing. Keep it in `.env`; never commit the file.
+- Groq API key for live processing. Keep it in `.env`; never commit the file.
 
 ## Configure and start the database
 
@@ -27,7 +27,7 @@ From the project root:
 cp .env.example .env
 ```
 
-Edit `.env`: replace the example JWT and database passwords, then add `GEMINI_API_KEY` for live processing. MySQL uses host port `3307` because `3306` is commonly occupied on macOS. Start it:
+Edit `.env`: replace the example JWT and database passwords, then add `GROQ_API_KEY` for live processing. MySQL uses host port `3307` because `3306` is commonly occupied on macOS. Start it:
 
 ```sh
 docker compose up -d db
@@ -80,7 +80,7 @@ Open `http://localhost:5174`. The API is available at `http://localhost:8081`; M
 3. Select **Process**. The job runs in the background; the library refreshes status while it works.
 4. Open the completed meeting for transcript search, summary, decisions, action items, follow-up draft, and exports.
 
-Audio files are converted and split into chunks with FFmpeg before being sent to Gemini for transcription. Chunk boundaries may cause a little repeated or missing speech. The recording and transcript are sent to Google Gemini when **Process** is selected. Google may use submissions made through the free tier to improve its products; do not process sensitive recordings on that tier. Paid tier content is not used to improve Google's products according to its [Gemini API pricing and data use notes](https://ai.google.dev/gemini-api/docs/pricing). MeetMind does not identify real people by voice. The Gemini prompt asks it to use only information present in the transcript. Review generated content before sharing it.
+Audio files are converted and split into chunks with FFmpeg when needed, then sent to Groq for transcription. The transcript is sent to Groq for meeting notes. Groq says inference data is not retained by default, though it may retain customer data for up to 30 days unless Zero Data Retention is enabled in the console. Review [Groq data controls](https://console.groq.com/docs/your-data) before processing sensitive recordings. MeetMind does not identify real people by voice. The analysis prompt asks the model to use only information present in the transcript. Review generated content before sharing it.
 
 If provider keys are missing, the UI explains why processing is unavailable and offers **Explore a sample meeting**. This sample is fictional and is not transcribed or sent to a provider.
 
@@ -128,7 +128,9 @@ curl http://localhost:8080/api/auth/me \
 
 See `.env.example` for the full list. Key options:
 
-- `GEMINI_API_KEY`, `GEMINI_MODEL` (defaults to `gemini-3.5-flash`)
+- `GROQ_API_KEY`
+- `GROQ_TRANSCRIBE_MODEL` (defaults to `whisper-large-v3-turbo`)
+- `GROQ_ANALYSIS_MODEL` (defaults to `openai/gpt-oss-20b`)
 - `MEETMIND_DEMO_MODE=true` enables the fictional sample meeting route.
 - `MAX_UPLOAD_MB`, `CHUNK_SECONDS`, `FFMPEG_PATH`, and `STORAGE_DIR` control upload and audio handling.
 - `JWT_SECRET` must be a private random string (at least 32 characters); rotate the sample value before use beyond a local demo.

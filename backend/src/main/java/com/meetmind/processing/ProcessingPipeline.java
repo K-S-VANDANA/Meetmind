@@ -32,14 +32,14 @@ public class ProcessingPipeline {
     private final TranscriptRepository transcripts;
     private final TranscriptSegmentRepository segments;
     private final ActionItemRepository actions;
-    private final GeminiTranscriptionService transcription;
-    private final GeminiAnalysisService analysis;
+    private final GroqTranscriptionService transcription;
+    private final GroqAnalysisService analysis;
     private final AudioMetadataService audioMetadata;
 
     public ProcessingPipeline(MeetingRepository meetings, ProcessingJobRepository jobs,
                               TranscriptRepository transcripts, TranscriptSegmentRepository segments,
-                              ActionItemRepository actions, GeminiTranscriptionService transcription,
-                              GeminiAnalysisService analysis, AudioMetadataService audioMetadata) {
+                              ActionItemRepository actions, GroqTranscriptionService transcription,
+                              GroqAnalysisService analysis, AudioMetadataService audioMetadata) {
         this.meetings = meetings;
         this.jobs = jobs;
         this.transcripts = transcripts;
@@ -55,7 +55,7 @@ public class ProcessingPipeline {
     }
 
     public String unavailableReason() {
-        if (!transcription.configured() || !analysis.configured()) return "Configure GEMINI_API_KEY to transcribe recordings and create meeting notes.";
+        if (!transcription.configured() || !analysis.configured()) return "Add GROQ_API_KEY to your .env file to transcribe recordings and create meeting notes.";
         return "";
     }
 

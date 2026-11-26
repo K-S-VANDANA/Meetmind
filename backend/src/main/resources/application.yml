@@ -22,9 +22,7 @@ meetmind:
   ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
   ffprobe-path: ${FFPROBE_PATH:ffprobe}
   chunk-seconds: ${CHUNK_SECONDS:600}
-  openai:
-    api-key: "${OPENAI_API_KEY:}"
-    model: "${OPENAI_TRANSCRIBE_MODEL:gpt-transcribe}"
-  gemini:
-    api-key: "${GEMINI_API_KEY:}"
-    model: "${GEMINI_MODEL:gemini-3.5-flash}"
+  groq:
+    api-key: "${GROQ_API_KEY:}"
+    transcription-model: "${GROQ_TRANSCRIBE_MODEL:whisper-large-v3-turbo}"
+    analysis-model: "${GROQ_ANALYSIS_MODEL:openai/gpt-oss-20b}"
