@@ -1,0 +1,84 @@
+CREATE TABLE users (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(100) NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  theme ENUM('LIGHT','DARK','SYSTEM') NOT NULL DEFAULT 'SYSTEM',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE meetings (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  original_filename VARCHAR(255),
+  storage_path VARCHAR(500),
+  duration_seconds INT,
+  status ENUM('UPLOADED','PROCESSING','COMPLETED','FAILED') NOT NULL DEFAULT 'UPLOADED',
+  is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+  executive_summary TEXT,
+  detailed_summary MEDIUMTEXT,
+  key_points JSON,
+  decisions JSON,
+  takeaways JSON,
+  followup_email MEDIUMTEXT,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_meeting_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_meeting_user_created (user_id, created_at),
+  INDEX idx_meeting_user_status (user_id, status)
+) ENGINE=InnoDB;
+
+CREATE TABLE transcripts (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  meeting_id BIGINT NOT NULL UNIQUE,
+  full_text LONGTEXT NOT NULL,
+  language VARCHAR(16),
+  provider VARCHAR(40) NOT NULL,
+  has_speaker_labels BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_transcript_meeting FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
+  FULLTEXT KEY ft_transcript (full_text)
+) ENGINE=InnoDB;
+
+CREATE TABLE transcript_segments (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  transcript_id BIGINT NOT NULL,
+  seq INT NOT NULL,
+  start_ms BIGINT NOT NULL,
+  end_ms BIGINT NOT NULL,
+  speaker_label VARCHAR(40),
+  text TEXT NOT NULL,
+  CONSTRAINT fk_segment_transcript FOREIGN KEY (transcript_id) REFERENCES transcripts(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_segment_seq (transcript_id, seq)
+) ENGINE=InnoDB;
+
+CREATE TABLE action_items (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  meeting_id BIGINT NOT NULL,
+  description VARCHAR(1000) NOT NULL,
+  owner_label VARCHAR(80),
+  due_text VARCHAR(120),
+  due_date DATE,
+  priority ENUM('LOW','MEDIUM','HIGH') NOT NULL DEFAULT 'MEDIUM',
+  confidence ENUM('LOW','MEDIUM','HIGH') NOT NULL DEFAULT 'MEDIUM',
+  completed BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_action_meeting FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
+  INDEX idx_action_meeting_done (meeting_id, completed)
+) ENGINE=InnoDB;
+
+CREATE TABLE processing_jobs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  meeting_id BIGINT NOT NULL,
+  stage ENUM('VALIDATING','AUDIO_PREP','TRANSCRIBING','ANALYZING','SAVING','DONE') NOT NULL DEFAULT 'VALIDATING',
+  status ENUM('QUEUED','RUNNING','COMPLETED','FAILED') NOT NULL DEFAULT 'QUEUED',
+  progress_percent TINYINT NOT NULL DEFAULT 0,
+  error_message VARCHAR(1000),
+  started_at TIMESTAMP NULL,
+  finished_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_job_meeting FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
